@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,6 +39,8 @@ import co.edu.unab.dracofocusapp.data.remote.BadgeDto
 import co.edu.unab.dracofocusapp.data.remote.CompletedLessonStatsDto
 import co.edu.unab.dracofocusapp.data.remote.PomodoroSessionDto
 import co.edu.unab.dracofocusapp.data.remote.UserStatsDto
+import co.edu.unab.dracofocusapp.theme.AppColorScheme
+import co.edu.unab.dracofocusapp.theme.DracoGradientBackground
 import co.edu.unab.dracofocusapp.viewmodel.AvancesViewModel
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -48,7 +51,6 @@ import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProgressScreen(navController: NavController) {
     val app = LocalContext.current.applicationContext as DracoFocusApplication
@@ -58,12 +60,21 @@ fun ProgressScreen(navController: NavController) {
     // Refresca cada vez que el usuario vuelve a esta pantalla
     LaunchedEffect(Unit) { vm.load() }
 
-    val gradientBackground = Brush.verticalGradient(listOf(Color(0xFF0B132B), Color(0xFF1C2541)))
+    ProgressContent(
+        uiState = uiState,
+        onRetry = { vm.load() },
+    )
+}
 
+@Composable
+fun ProgressContent(
+    uiState: AvancesViewModel.UiState,
+    onRetry: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(gradientBackground)
+            .background(DracoGradientBackground)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -78,7 +89,7 @@ fun ProgressScreen(navController: NavController) {
 
         Spacer(Modifier.height(16.dp))
 
-        when (val state = uiState) {
+        when (uiState) {
             is AvancesViewModel.UiState.Loading -> {
                 Spacer(Modifier.height(40.dp))
                 CircularProgressIndicator(color = Color(0xFF22DDF2))
@@ -90,14 +101,14 @@ fun ProgressScreen(navController: NavController) {
                 Spacer(Modifier.height(20.dp))
                 NeonCard {
                     Text(
-                        text = state.message,
+                        text = uiState.message,
                         color = Color(0xFFFF5252),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
                     Button(
-                        onClick = { vm.load() },
+                        onClick = onRetry,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22DDF2), contentColor = Color.Black),
                     ) {
@@ -107,15 +118,36 @@ fun ProgressScreen(navController: NavController) {
             }
 
             is AvancesViewModel.UiState.Success -> {
-                if (state.isRefreshing) {
+                if (uiState.isRefreshing) {
                     Text("Actualizando...", color = Color(0xFF22DDF2), fontSize = 11.sp)
                     Spacer(Modifier.height(8.dp))
                 }
-                AvancesContent(stats = state.stats)
+                AvancesContent(stats = uiState.stats)
             }
         }
 
         Spacer(Modifier.height(50.dp))
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ProgressContentPreview() {
+    MaterialTheme(colorScheme = AppColorScheme) {
+        ProgressContent(
+            uiState = AvancesViewModel.UiState.Success(
+                stats = UserStatsDto(
+                    totalXp = 320,
+                    level = 2,
+                    currentStreak = 4,
+                    totalFocusMinutes = 75,
+                    completedLessonsCount = 2,
+                    totalLessonsCount = 3,
+                    progressPercent = 67,
+                ),
+            ),
+            onRetry = {},
+        )
     }
 }
 
