@@ -35,10 +35,7 @@ import co.edu.unab.dracofocusapp.ui.Pomodoro.DracomodoroScreen
 import co.edu.unab.dracofocusapp.ui.Pomodoro.CicloCompletadoScreen
 import co.edu.unab.dracofocusapp.ui.MuseoDracoArteScreen
 import co.edu.unab.dracofocusapp.DracoFocusApplication
-import co.edu.unab.dracofocusapp.navigation.AppRoutes
-import co.edu.unab.dracofocusapp.ui.Lecciones.FeedbackScreen
-import co.edu.unab.dracofocusapp.ui.Lecciones.LeccionRetoScreen
-import co.edu.unab.dracofocusapp.viewmodel.FeedbackViewModel
+import co.edu.unab.dracofocusapp.navigation.dracoSharedDestinations
 import co.edu.unab.dracofocusapp.viewmodel.DracomodoroViewModel
 import co.edu.unab.dracofocusapp.viewmodel.DracomodoroViewModelFactory
 import androidx.compose.ui.platform.LocalContext
@@ -151,87 +148,10 @@ fun BottomNavGraph(
             DracomodoroScreen(viewModel = pomodoroViewModel, onBack = { navController.popBackStack() }) 
         }
         composable(BottomNavItem.Lecciones.route) { MenuLeccionesScreen(navController = navController) }
-        
-        // Rutas adicionales
-        composable(AppRoutes.LECCIONES_SOLO) {
-            LeccionesDracoSolitarioScreen(
-                navController = navController,
-                onBack = { navController.popBackStack() }
-            )
-        }
-        composable(AppRoutes.LECCIONES_GRUPALES) {
-            LeccionesGrupalesScreen(
-                navController = navController,
-                onBack = { navController.popBackStack() }
-            )
-        }
-        composable(AppRoutes.CICLO_COMPLETADO) { CicloCompletadoScreen(onBack = { navController.popBackStack() }) }
-        composable(AppRoutes.MUSEO_DRACARTE) { MuseoDracoArteScreen(onBack = { navController.popBackStack() }) }
 
-        // Lecciones (solitario) + feedback — retos unificados (puzzle / quiz / relleno)
-        composable(AppRoutes.LECCION_DECISIONES_DE_FUEGO) {
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = "decisiones_de_fuego",
-                coopRoomId = null,
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable(AppRoutes.LECCION_VUELO_INFINITO) {
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = "vuelo_infinito",
-                coopRoomId = null,
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable(AppRoutes.LECCION_LIBRO_TAREAS) {
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = "el_libro_de_tareas",
-                coopRoomId = null,
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable(
-            route = AppRoutes.LECCION_RETO,
-            arguments = listOf(
-                navArgument("lessonId") { type = NavType.StringType },
-                navArgument("review") { type = NavType.BoolType; defaultValue = false },
-            ),
-        ) { backStackEntry ->
-            val id = backStackEntry.arguments?.getString("lessonId") ?: return@composable
-            val review = backStackEntry.arguments?.getBoolean("review") ?: false
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = id,
-                coopRoomId = null,
-                onBack = { navController.popBackStack() },
-                reviewMode = review,
-            )
-        }
-        composable(
-            route = AppRoutes.LECCION_RETO_COOP,
-            arguments = listOf(
-                navArgument("lessonId") { type = NavType.StringType },
-                navArgument("roomId") { type = NavType.StringType },
-            ),
-        ) { backStackEntry ->
-            val id = backStackEntry.arguments?.getString("lessonId") ?: return@composable
-            val room = backStackEntry.arguments?.getString("roomId") ?: return@composable
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = id,
-                coopRoomId = room,
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable(AppRoutes.FEEDBACK_SCREEN) {
-            val feedbackViewModel: FeedbackViewModel = viewModel()
-            FeedbackScreen(
-                navController = navController,
-                retroalimentacion = feedbackViewModel.retroalimentacion.value
-            )
-        }
+        dracoSharedDestinations(
+            navController = navController,
+            app = app,
+        )
     }
 }

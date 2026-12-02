@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -124,115 +126,17 @@ fun AppNavigation() {
             )
         }
 
-        composable(AppRoutes.DRACOMODORO) {
-            val pomodoroViewModel: DracomodoroViewModel = viewModel(
-                factory = DracomodoroViewModelFactory(pomodoroDataStore, clock, app.applicationContext, app.apiService)
-            )
-            DracomodoroScreen(
-                viewModel = pomodoroViewModel,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(AppRoutes.CICLO_COMPLETADO) {
-            CicloCompletadoScreen(onBack = { navController.popBackStack() })
-        }
-
         composable(AppRoutes.MENU_LECCIONES) {
             MenuLeccionesScreen(navController = navController)
         }
 
-        composable(AppRoutes.LECCION_DECISIONES_DE_FUEGO) {
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = "decisiones_de_fuego",
-                coopRoomId = null,
-                onBack = { navController.popBackStack() },
-            )
-        }
-
-        composable(AppRoutes.LECCION_VUELO_INFINITO) {
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = "vuelo_infinito",
-                coopRoomId = null,
-                onBack = { navController.popBackStack() },
-            )
-        }
-
-        composable(AppRoutes.LECCION_LIBRO_TAREAS) {
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = "el_libro_de_tareas",
-                coopRoomId = null,
-                onBack = { navController.popBackStack() },
-            )
-        }
-
-        composable(
-            route = AppRoutes.LECCION_RETO,
-            arguments = listOf(
-                navArgument("lessonId") { type = NavType.StringType },
-                navArgument("review") { type = NavType.BoolType; defaultValue = false },
-            ),
-        ) { backStackEntry ->
-            val id = backStackEntry.arguments?.getString("lessonId") ?: return@composable
-            val review = backStackEntry.arguments?.getBoolean("review") ?: false
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = id,
-                coopRoomId = null,
-                onBack = { navController.popBackStack() },
-                reviewMode = review,
-            )
-        }
-
-        @Suppress("DEPRECATION")
-        composable(
-            route = AppRoutes.LECCION_RETO_COOP,
-            arguments = listOf(
-                navArgument("lessonId") { type = NavType.StringType },
-                navArgument("roomId") { type = NavType.StringType },
-            ),
-        ) { backStackEntry ->
-            val id = backStackEntry.arguments?.getString("lessonId") ?: return@composable
-            val room = backStackEntry.arguments?.getString("roomId") ?: return@composable
-            LeccionRetoScreen(
-                navController = navController,
-                lessonId = id,
-                coopRoomId = room,
-                onBack = { navController.popBackStack() },
-            )
-        }
-
-        composable(AppRoutes.LECCIONES_SOLO) {
-            LeccionesDracoSolitarioScreen(
-                navController = navController,
-                onBack = { navController.popBackStack() }
-            )
-        }
-
-        composable(AppRoutes.LECCIONES_GRUPALES) {
-            LeccionesGrupalesScreen(
-                navController = navController,
-                onBack = { navController.popBackStack() }
-            )
-        }
+        dracoSharedDestinations(
+            navController = navController,
+            app = app,
+        )
 
         composable(AppRoutes.RESPUESTA_LECCION_S) {
             RespuestaLeccionesScreen(onBack = { navController.popBackStack() })
-        }
-
-        composable(AppRoutes.FEEDBACK_SCREEN) {
-            val feedbackViewModel: FeedbackViewModel = viewModel()
-            FeedbackScreen(
-                navController = navController,
-                retroalimentacion = feedbackViewModel.retroalimentacion.value
-            )
-        }
-
-        composable(AppRoutes.MUSEO_DRACARTE) {
-            MuseoDracoArteScreen(onBack = { navController.popBackStack() })
         }
 
         composable(
@@ -257,5 +161,121 @@ fun AppNavigation() {
                 }
             )
         }
+    }
+}
+
+/**
+ * Destinos compartidos entre el grafo raíz ([AppNavigation]) y el grafo interno de pestañas ([MainScreen]).
+ */
+fun NavGraphBuilder.dracoSharedDestinations(
+    navController: NavHostController,
+    app: DracoFocusApplication,
+) {
+    composable(AppRoutes.DRACOMODORO) {
+        val pomodoroViewModel: DracomodoroViewModel = viewModel(
+            factory = DracomodoroViewModelFactory(
+                app.pomodoroDataStore,
+                app.clock,
+                app.applicationContext,
+                app.apiService,
+            )
+        )
+        DracomodoroScreen(
+            viewModel = pomodoroViewModel,
+            onBack = { navController.popBackStack() }
+        )
+    }
+
+    composable(AppRoutes.CICLO_COMPLETADO) {
+        CicloCompletadoScreen(onBack = { navController.popBackStack() })
+    }
+
+    composable(AppRoutes.MUSEO_DRACARTE) {
+        MuseoDracoArteScreen(onBack = { navController.popBackStack() })
+    }
+
+    composable(AppRoutes.LECCIONES_SOLO) {
+        LeccionesDracoSolitarioScreen(
+            navController = navController,
+            onBack = { navController.popBackStack() }
+        )
+    }
+
+    composable(AppRoutes.LECCIONES_GRUPALES) {
+        LeccionesGrupalesScreen(
+            navController = navController,
+            onBack = { navController.popBackStack() }
+        )
+    }
+
+    composable(AppRoutes.LECCION_DECISIONES_DE_FUEGO) {
+        LeccionRetoScreen(
+            navController = navController,
+            lessonId = "decisiones_de_fuego",
+            coopRoomId = null,
+            onBack = { navController.popBackStack() },
+        )
+    }
+
+    composable(AppRoutes.LECCION_VUELO_INFINITO) {
+        LeccionRetoScreen(
+            navController = navController,
+            lessonId = "vuelo_infinito",
+            coopRoomId = null,
+            onBack = { navController.popBackStack() },
+        )
+    }
+
+    composable(AppRoutes.LECCION_LIBRO_TAREAS) {
+        LeccionRetoScreen(
+            navController = navController,
+            lessonId = "el_libro_de_tareas",
+            coopRoomId = null,
+            onBack = { navController.popBackStack() },
+        )
+    }
+
+    composable(
+        route = AppRoutes.LECCION_RETO,
+        arguments = listOf(
+            navArgument("lessonId") { type = NavType.StringType },
+            navArgument("review") { type = NavType.BoolType; defaultValue = false },
+        ),
+    ) { backStackEntry ->
+        val id = backStackEntry.arguments?.getString("lessonId") ?: return@composable
+        val review = backStackEntry.arguments?.getBoolean("review") ?: false
+        LeccionRetoScreen(
+            navController = navController,
+            lessonId = id,
+            coopRoomId = null,
+            onBack = { navController.popBackStack() },
+            reviewMode = review,
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    composable(
+        route = AppRoutes.LECCION_RETO_COOP,
+        arguments = listOf(
+            navArgument("lessonId") { type = NavType.StringType },
+            navArgument("roomId") { type = NavType.StringType },
+        ),
+    ) { backStackEntry ->
+        val id = backStackEntry.arguments?.getString("lessonId") ?: return@composable
+        val room = backStackEntry.arguments?.getString("roomId") ?: return@composable
+        LeccionRetoScreen(
+            navController = navController,
+            lessonId = id,
+            coopRoomId = room,
+            onBack = { navController.popBackStack() },
+        )
+    }
+
+    composable(AppRoutes.FEEDBACK_SCREEN) {
+        val feedbackViewModel: FeedbackViewModel = viewModel()
+        FeedbackScreen(
+            navController = navController,
+            retroalimentacion = feedbackViewModel.retroalimentacion.value
+        )
     }
 }

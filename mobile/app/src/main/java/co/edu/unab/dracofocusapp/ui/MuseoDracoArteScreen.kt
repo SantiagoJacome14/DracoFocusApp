@@ -14,7 +14,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,14 +30,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import co.edu.unab.dracofocusapp.DracoFocusApplication
 import co.edu.unab.dracofocusapp.R
-import co.edu.unab.dracofocusapp.domain.rewards.RewardManager
+import co.edu.unab.dracofocusapp.core.common.safeSuspendCall
 import co.edu.unab.dracofocusapp.museum.MuseumCatalog
+import co.edu.unab.dracofocusapp.theme.AppColorScheme
 import kotlinx.coroutines.launch
 
 @Composable
@@ -59,9 +61,6 @@ fun MuseoDracoArteScreen(onBack: () -> Unit) {
     val unlockedIds by app.lessonProgressRepository
         .observeUnlockedPieceIds(uid)
         .collectAsState(initial = emptySet())
-
-    val collectionPct = (unlockedIds.size.toFloat() /
-            MuseumCatalog.ALL_PIECES.size.coerceAtLeast(1)).coerceIn(0f, 1f)
 
     // Refresh from backend + grant pending rewards when app returns from foreground
     val activity = LocalContext.current as? androidx.activity.ComponentActivity
@@ -87,6 +86,22 @@ fun MuseoDracoArteScreen(onBack: () -> Unit) {
         )
     }
 
+    MuseoDracoArteContent(
+        piezas = piezas,
+        unlockedCount = unlockedIds.size,
+        totalCount = MuseumCatalog.ALL_PIECES.size,
+        onBack = onBack,
+    )
+}
+
+@Composable
+fun MuseoDracoArteContent(
+    piezas: List<PiezaMuseo>,
+    unlockedCount: Int,
+    totalCount: Int,
+    onBack: () -> Unit,
+) {
+    val collectionPct = (unlockedCount.toFloat() / totalCount.coerceAtLeast(1)).coerceIn(0f, 1f)
     val dracoCyan = Color(0xFF22DDF2)
     val progressAnimated by animateFloatAsState(
         targetValue = collectionPct,
@@ -103,7 +118,7 @@ fun MuseoDracoArteScreen(onBack: () -> Unit) {
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ArrowBack,
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(16.dp),
@@ -120,7 +135,7 @@ fun MuseoDracoArteScreen(onBack: () -> Unit) {
             Column {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        "${unlockedIds.size} / ${MuseumCatalog.ALL_PIECES.size} piezas",
+                        "$unlockedCount / $totalCount piezas",
                         color = Color.White,
                         fontSize = 12.sp,
                     )
@@ -161,26 +176,47 @@ fun MuseoDracoArteScreen(onBack: () -> Unit) {
 }
 
 /**
- * Full museum sync sequence:
- * 1. Sync lesson progress (so server knows what's completed).
- * 2. Pull server museum rewards into Room (server is source of truth).
- * 3. Claim any lessons completed but not yet in the museum (e.g. web completions, offline cases).
+ * Full museum sync sequence wrapped in [safeSuspendCall] so offline/network errors
+ * never crash the Museum screen.
  */
 private suspend fun syncMuseum(app: DracoFocusApplication, userId: String) {
-    app.lessonProgressRepository.syncProgressFromServer(userId)
-    app.lessonProgressRepository.syncMuseumRewardsFromServer(userId)
-    val pending = app.lessonProgressRepository.getUnclaimedCompletedSlugs(userId)
-    pending.forEach { slug ->
-        app.rewardManager.grantLessonCompletionReward(userId, slug)
+    safeSuspendCall {
+        app.lessonProgressRepository.syncProgressFromServer(userId)
+        app.lessonProgressRepository.syncMuseumRewardsFromServer(userId)
+        val pending = app.lessonProgressRepository.getUnclaimedCompletedSlugs(userId)
+        pending.forEach { slug ->
+            app.rewardManager.grantLessonCompletionReward(userId, slug)
+        }
     }
 }
 
-private data class PiezaMuseo(
+data class PiezaMuseo(
     val id: String,
     val titulo: String,
     val imagenRes: Int,
     val bloqueada: Boolean,
 )
+
+@Preview(showBackground = true)
+@Composable
+private fun MuseoDracoArteContentPreview() {
+    val samplePieces = MuseumCatalog.ALL_PIECES.mapIndexed { index, piece ->
+        PiezaMuseo(
+            id = piece.catalogId,
+            titulo = piece.title,
+            imagenRes = piece.imageResId,
+            bloqueada = index >= 2,
+        )
+    }
+    MaterialTheme(colorScheme = AppColorScheme) {
+        MuseoDracoArteContent(
+            piezas = samplePieces,
+            unlockedCount = 2,
+            totalCount = samplePieces.size,
+            onBack = {},
+        )
+    }
+}
 
 @Composable
 private fun PiezaCard(pieza: PiezaMuseo) {

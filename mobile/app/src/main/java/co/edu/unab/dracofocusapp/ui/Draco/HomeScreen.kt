@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,16 +31,31 @@ import coil.compose.AsyncImage
 import co.edu.unab.dracofocusapp.DracoFocusApplication
 import co.edu.unab.dracofocusapp.R
 import co.edu.unab.dracofocusapp.main.BottomNavItem
+import co.edu.unab.dracofocusapp.theme.AppColorScheme
 import co.edu.unab.dracofocusapp.viewmodel.ProfileViewModel
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+
+@Immutable
+data class HomeUiState(
+    val userName: String = "",
+    val avatarUrl: String? = null,
+    val currentStreak: Int = 0,
+    val dailyXp: Int = 0,
+    val dailyGoal: Int = 100,
+    val dracoPhrase: String = "",
+) {
+    val dailyProgress: Float
+        get() = (dailyXp.toFloat() / dailyGoal.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+}
 
 @Composable
 fun HomeScreen(navController: NavController) {
@@ -60,6 +76,62 @@ fun HomeScreen(navController: NavController) {
         getDracoMotivationalPhrase(dailyXp, dailyGoal)
     }
 
+    val selectedVideo = remember(dailyProgress) {
+        if (dailyProgress >= 0.9f) {
+            R.raw.dracomuymuyfeliz
+        } else if (dailyProgress >= 0.5f) {
+            listOf(R.raw.dracoidleidle, R.raw.dracotomandocafe).random()
+        } else {
+            R.raw.dracomuitotriste
+        }
+    }
+
+    val uiState = HomeUiState(
+        userName = profileState.name,
+        avatarUrl = profileState.avatarUrl,
+        currentStreak = profileState.currentStreak,
+        dailyXp = dailyXp,
+        dailyGoal = dailyGoal,
+        dracoPhrase = dracoPhrase,
+    )
+
+    val navigateTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.startDestinationId) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    HomeContent(
+        state = uiState,
+        onStudyClick = { navigateTab(BottomNavItem.Pomodoro.route) },
+        onLessonsClick = { navigateTab("lecciones") },
+        onMuseumClick = { navigateTab("museo_dracarte") },
+        onProgressClick = { navigateTab(BottomNavItem.Avances.route) },
+        mascotContent = { DracoVideo(videoRes = selectedVideo) },
+    )
+}
+
+@Composable
+fun HomeContent(
+    state: HomeUiState,
+    onStudyClick: () -> Unit,
+    onLessonsClick: () -> Unit,
+    onMuseumClick: () -> Unit,
+    onProgressClick: () -> Unit,
+    mascotContent: @Composable () -> Unit = {
+        Image(
+            painter = painterResource(id = R.drawable.dragon_dracofocus1),
+            contentDescription = "Draco",
+            modifier = Modifier.size(180.dp),
+        )
+    },
+) {
+    val dailyXp = state.dailyXp
+    val dailyGoal = state.dailyGoal.coerceAtLeast(1)
+    val dailyProgress = state.dailyProgress
+
     val gradientBackground = Brush.verticalGradient(
         listOf(Color(0xFF0B132B), Color(0xFF1C2541))
     )
@@ -74,7 +146,7 @@ fun HomeScreen(navController: NavController) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()), // ← aquí está la clave
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
@@ -84,7 +156,7 @@ fun HomeScreen(navController: NavController) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.size(48.dp)) {
-                    if (profileState.avatarUrl.isNullOrBlank()) {
+                    if (state.avatarUrl.isNullOrBlank()) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_avatar),
                             contentDescription = "Avatar",
@@ -92,7 +164,7 @@ fun HomeScreen(navController: NavController) {
                         )
                     } else {
                         AsyncImage(
-                            model = profileState.avatarUrl,
+                            model = state.avatarUrl,
                             contentDescription = "Avatar",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().clip(CircleShape),
@@ -104,14 +176,14 @@ fun HomeScreen(navController: NavController) {
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (profileState.name.isNotBlank()) "¡Hola, ${profileState.name.substringBefore(" ")}!" else "¡Bienvenido de nuevo!",
+                        text = if (state.userName.isNotBlank()) "¡Hola, ${state.userName.substringBefore(" ")}!" else "¡Bienvenido de nuevo!",
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                    if (profileState.currentStreak > 0) {
+                    if (state.currentStreak > 0) {
                         Text(
-                            text = "🔥 ${profileState.currentStreak} día${if (profileState.currentStreak == 1) "" else "s"} seguidos",
+                            text = "🔥 ${state.currentStreak} día${if (state.currentStreak == 1) "" else "s"} seguidos",
                             color = Color(0xFFB0BEC5),
                             fontSize = 13.sp,
                         )
@@ -134,22 +206,12 @@ fun HomeScreen(navController: NavController) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(20.dp)
                 ) {
-                    val selectedVideo = remember(dailyProgress) {
-                        if (dailyProgress >= 0.9f) {
-                            R.raw.dracomuymuyfeliz
-                        } else if (dailyProgress >= 0.5f) {
-                            listOf(R.raw.dracoidleidle, R.raw.dracotomandocafe).random()
-                        } else {
-                            R.raw.dracomuitotriste
-                        }
-                    }
-
-                    DracoVideo(videoRes = selectedVideo)
+                    mascotContent()
 
                     Spacer(Modifier.height(12.dp))
 
                     Text(
-                        text = dracoPhrase,
+                        text = state.dracoPhrase,
                         color = Color(0xFFBBD8F4),
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
@@ -181,21 +243,8 @@ fun HomeScreen(navController: NavController) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                MejorButton("ESTUDIAR", R.drawable.ic_study, Color(0xFF1F0980)) {
-                    navController.navigate(BottomNavItem.Pomodoro.route) {
-                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
-
-                MejorButton("LECCIONES", R.drawable.ic_book, Color(0xFF22DDF2)) {
-                    navController.navigate("lecciones") {
-                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
+                MejorButton("ESTUDIAR", R.drawable.ic_study, Color(0xFF1F0980), onStudyClick)
+                MejorButton("LECCIONES", R.drawable.ic_book, Color(0xFF22DDF2), onLessonsClick)
             }
 
             Spacer(Modifier.height(18.dp))
@@ -204,25 +253,32 @@ fun HomeScreen(navController: NavController) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                MejorButton("MUSEO", R.drawable.ic_museum, Color(0xFF22DDF2)) {
-                    navController.navigate("museo_dracarte") {
-                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
-
-                MejorButton("AVANCES", R.drawable.ic_calendar, Color(0xFF1F0980)) {
-                    navController.navigate(BottomNavItem.Avances.route) {
-                        popUpTo(navController.graph.startDestinationId) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
+                MejorButton("MUSEO", R.drawable.ic_museum, Color(0xFF22DDF2), onMuseumClick)
+                MejorButton("AVANCES", R.drawable.ic_calendar, Color(0xFF1F0980), onProgressClick)
             }
 
             Spacer(Modifier.height(30.dp)) // margen final para que no quede pegado al borde
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HomeContentPreview() {
+    MaterialTheme(colorScheme = AppColorScheme) {
+        HomeContent(
+            state = HomeUiState(
+                userName = "Santiago",
+                currentStreak = 5,
+                dailyXp = 65,
+                dailyGoal = 100,
+                dracoPhrase = "¡Muy bien! Draco ya tiene más de la mitad de su energía diaria. Sigue así 🐉✨",
+            ),
+            onStudyClick = {},
+            onLessonsClick = {},
+            onMuseumClick = {},
+            onProgressClick = {},
+        )
     }
 }
 

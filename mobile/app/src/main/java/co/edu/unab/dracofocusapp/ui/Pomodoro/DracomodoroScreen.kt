@@ -35,12 +35,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import co.edu.unab.dracofocusapp.R
+import co.edu.unab.dracofocusapp.theme.AppColorScheme
 import co.edu.unab.dracofocusapp.util.SoundEffect
 import co.edu.unab.dracofocusapp.util.SoundManager
+import co.edu.unab.dracofocusapp.viewmodel.DracomodoroUiState
 import co.edu.unab.dracofocusapp.viewmodel.DracomodoroViewModel
 import co.edu.unab.dracofocusapp.viewmodel.PomodoroMode
 import co.edu.unab.dracofocusapp.viewmodel.PomodoroStatus
@@ -70,6 +73,31 @@ fun DracomodoroScreen(
         }
     }
 
+    DracomodoroContent(
+        uiState = uiState,
+        onStartOrResume = {
+            SoundManager.play(context, SoundEffect.TIMER_START)
+            if (uiState.status == PomodoroStatus.PAUSED) viewModel.onResume()
+            else viewModel.onStart()
+        },
+        onPause = { viewModel.onPause() },
+        onReset = { viewModel.onReset() },
+        onSkipPhase = { viewModel.onSkipPhase() },
+        onAdjustWork = { viewModel.adjustWorkMinutes(it) },
+        onAdjustRest = { viewModel.adjustRestMinutes(it) },
+    )
+}
+
+@Composable
+fun DracomodoroContent(
+    uiState: DracomodoroUiState,
+    onStartOrResume: () -> Unit,
+    onPause: () -> Unit,
+    onReset: () -> Unit,
+    onSkipPhase: () -> Unit,
+    onAdjustWork: (Int) -> Unit,
+    onAdjustRest: (Int) -> Unit,
+) {
     // Evitar parpadeos de carga inicial
     if (!uiState.isInitialized) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -183,11 +211,7 @@ fun DracomodoroScreen(
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (!isRunning) {
                         Button(
-                            onClick = {
-                                SoundManager.play(context, SoundEffect.TIMER_START)
-                                if (uiState.status == PomodoroStatus.PAUSED) viewModel.onResume()
-                                else viewModel.onStart()
-                            },
+                            onClick = onStartOrResume,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                             shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
@@ -195,18 +219,18 @@ fun DracomodoroScreen(
                         ) { Text("INICIAR", color = Color.White, fontWeight = FontWeight.Bold) }
                     } else {
                         Button(
-                            onClick = { viewModel.onPause() },
+                            onClick = onPause,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                             shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
                             contentPadding = PaddingValues(0.dp)
                         ) { Text("PAUSAR", color = Color.White, fontWeight = FontWeight.Bold) }
                     }
-                    
+
                     VerticalDivider(color = dracoCyan.copy(alpha = 0.5f), thickness = 1.dp)
 
                     Button(
-                        onClick = { viewModel.onReset() },
+                        onClick = onReset,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                         shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
@@ -218,7 +242,7 @@ fun DracomodoroScreen(
             Spacer(modifier = Modifier.height(12.dp))
             SkipPhaseButton(
                 isWorkMode = isWorkMode,
-                onSkip = { viewModel.onSkipPhase() }
+                onSkip = onSkipPhase
             )
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -226,20 +250,45 @@ fun DracomodoroScreen(
             // Configuración modular (solo permitida si no está corriendo)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 TimeAdjuster(
-                    label = "TRABAJO", 
-                    value = uiState.workMinutes, 
+                    label = "TRABAJO",
+                    value = uiState.workMinutes,
                     color = dracoCyan,
-                    enabled = uiState.status == PomodoroStatus.IDLE
-                ) { viewModel.adjustWorkMinutes(it) }
-                
+                    enabled = uiState.status == PomodoroStatus.IDLE,
+                    onDelta = onAdjustWork
+                )
+
                 TimeAdjuster(
-                    label = "DESCANSO", 
-                    value = uiState.restMinutes, 
+                    label = "DESCANSO",
+                    value = uiState.restMinutes,
                     color = Color(0xFF58FF99),
-                    enabled = uiState.status == PomodoroStatus.IDLE
-                ) { viewModel.adjustRestMinutes(it) }
+                    enabled = uiState.status == PomodoroStatus.IDLE,
+                    onDelta = onAdjustRest
+                )
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun DracomodoroContentPreview() {
+    MaterialTheme(colorScheme = AppColorScheme) {
+        DracomodoroContent(
+            uiState = DracomodoroUiState(
+                status = PomodoroStatus.IDLE,
+                mode = PomodoroMode.WORK,
+                secondsLeft = 25 * 60,
+                workMinutes = 25,
+                restMinutes = 5,
+                isInitialized = true,
+            ),
+            onStartOrResume = {},
+            onPause = {},
+            onReset = {},
+            onSkipPhase = {},
+            onAdjustWork = {},
+            onAdjustRest = {},
+        )
     }
 }
 
