@@ -41,6 +41,8 @@ import co.edu.unab.dracofocusapp.data.remote.PomodoroSessionDto
 import co.edu.unab.dracofocusapp.data.remote.UserStatsDto
 import co.edu.unab.dracofocusapp.theme.AppColorScheme
 import co.edu.unab.dracofocusapp.theme.DracoGradientBackground
+import co.edu.unab.dracofocusapp.ui.components.DracoMascot
+import co.edu.unab.dracofocusapp.ui.components.DracoMood
 import co.edu.unab.dracofocusapp.viewmodel.AvancesViewModel
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -81,10 +83,18 @@ fun ProgressContent(
     ) {
         Spacer(Modifier.height(8.dp))
 
-        Image(
-            painter = painterResource(id = R.drawable.dragon_dracofocus1),
-            contentDescription = "Draco",
-            modifier = Modifier.size(130.dp),
+        val dracoMood = when (uiState) {
+            is AvancesViewModel.UiState.Success -> when {
+                uiState.stats.progressPercent >= 100 -> DracoMood.CELEBRATING
+                uiState.stats.currentStreak >= 3 -> DracoMood.STREAK_FIRE
+                uiState.stats.completedLessonsCount == 0 -> DracoMood.SLEEPY
+                else -> DracoMood.IDLE
+            }
+            else -> DracoMood.IDLE
+        }
+        DracoMascot(
+            mood = dracoMood,
+            size = 136.dp,
         )
 
         Spacer(Modifier.height(16.dp))

@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import co.edu.unab.dracofocusapp.R
 import co.edu.unab.dracofocusapp.theme.AppColorScheme
+import co.edu.unab.dracofocusapp.ui.components.DracoMascot
+import co.edu.unab.dracofocusapp.ui.components.DracoMood
 import co.edu.unab.dracofocusapp.util.SoundEffect
 import co.edu.unab.dracofocusapp.util.SoundManager
 import co.edu.unab.dracofocusapp.viewmodel.DracomodoroUiState
@@ -165,11 +167,18 @@ fun DracomodoroContent(
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.dragon_dracofocus1),
-                contentDescription = "Draco",
-                modifier = Modifier.size(120.dp)
+            val dracoMood = when {
+                uiState.status == PomodoroStatus.COMPLETED -> DracoMood.CELEBRATING
+                isRunning && isWorkMode -> DracoMood.FOCUSING
+                isRunning && !isWorkMode -> DracoMood.RESTING
+                !isWorkMode -> DracoMood.RESTING
+                else -> DracoMood.IDLE
+            }
+            DracoMascot(
+                mood = dracoMood,
+                size = 132.dp,
             )
+            Spacer(modifier = Modifier.height(6.dp))
             Text("Dracomodoro", color = dracoCyan, fontSize = 40.sp, fontWeight = FontWeight.Bold)
 
             AnimatedContent(
