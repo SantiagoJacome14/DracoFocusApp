@@ -1,82 +1,42 @@
 package co.edu.unab.dracofocusapp
 
 import android.app.Application
-import androidx.room.Room
 import co.edu.unab.dracofocusapp.auth.TokenManager
+import co.edu.unab.dracofocusapp.core.di.AppContainer
 import co.edu.unab.dracofocusapp.data.local.DracoDatabase
+import co.edu.unab.dracofocusapp.data.local.datastore.AvancesCacheDataStore
+import co.edu.unab.dracofocusapp.data.local.datastore.PomodoroDataStore
 import co.edu.unab.dracofocusapp.data.remote.ApiService
-import co.edu.unab.dracofocusapp.data.remote.RetrofitInstance
 import co.edu.unab.dracofocusapp.data.repo.LessonProgressRepository
 import co.edu.unab.dracofocusapp.data.repo.LessonRepository
 import co.edu.unab.dracofocusapp.domain.rewards.RewardManager
+import co.edu.unab.dracofocusapp.domain.util.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
 
-import co.edu.unab.dracofocusapp.data.local.datastore.AvancesCacheDataStore
-import co.edu.unab.dracofocusapp.data.local.datastore.PomodoroDataStore
-import co.edu.unab.dracofocusapp.domain.util.SystemClock
-
 /**
- * DracoFocusApplication: Punto único de configuración para la inyección manual de dependencias.
+ * DracoFocusApplication: Punto de entrada de la app que expone el [AppContainer]
+ * manteniendo compatibilidad con los accesos actuales.
  */
 class DracoFocusApplication : Application() {
 
     /** XP acumulado durante la sesión (solo en esta instancia de proceso). Se reinicia al matar la app. */
     val sessionXpToday = MutableStateFlow(0)
 
-    lateinit var database: DracoDatabase
+    lateinit var container: AppContainer
         private set
 
-    lateinit var lessonProgressRepository: LessonProgressRepository
-        private set
-
-    lateinit var lessonRepository: LessonRepository
-        private set
-
-    lateinit var rewardManager: RewardManager
-        private set
-
-    lateinit var tokenManager: TokenManager
-        private set
-        
-    lateinit var apiService: ApiService
-        private set
-
-    lateinit var pomodoroDataStore: PomodoroDataStore
-        private set
-
-    lateinit var avancesCacheDataStore: AvancesCacheDataStore
-        private set
-
-    val clock = SystemClock()
+    val database: DracoDatabase get() = container.database
+    val lessonProgressRepository: LessonProgressRepository get() = container.lessonProgressRepository
+    val lessonRepository: LessonRepository get() = container.lessonRepository
+    val rewardManager: RewardManager get() = container.rewardManager
+    val tokenManager: TokenManager get() = container.tokenManager
+    val apiService: ApiService get() = container.apiService
+    val pomodoroDataStore: PomodoroDataStore get() = container.pomodoroDataStore
+    val avancesCacheDataStore: AvancesCacheDataStore get() = container.avancesCacheDataStore
+    val clock: Clock get() = container.clock
 
     override fun onCreate() {
         super.onCreate()
-        
-        // Inicializar DataStore
-        pomodoroDataStore = PomodoroDataStore(applicationContext)
-        avancesCacheDataStore = AvancesCacheDataStore(applicationContext)
-
-        // Inicializar base de datos
-        database = Room.databaseBuilder(
-            applicationContext,
-            DracoDatabase::class.java,
-            "draco_focus.db"
-        )
-            .addMigrations(DracoDatabase.MIGRATION_5_6)
-            // Red de seguridad SOLO para saltos de versión sin migración registrada
-            // (instalaciones muy antiguas). El camino real v5->v6 ya no es destructivo.
-            .fallbackToDestructiveMigration()
-            .build()
-
-        // Inicializar componentes de red y Auth
-        tokenManager = TokenManager(applicationContext)
-        apiService = RetrofitInstance.getApiService(tokenManager)
-        
-        // Inicializar Repositorios
-        lessonRepository = LessonRepository(database, apiService)
-        lessonProgressRepository = LessonProgressRepository(database, apiService, lessonRepository)
-        
-        // Inicializar Managers
-        rewardManager = RewardManager(lessonProgressRepository)
+        container = AppContainer(applicationContext)
     }
 }
