@@ -18,6 +18,7 @@ Thumbs.db
 # Kotlin / Java
 *.class
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
 
 # Laravel
 /vendor/
