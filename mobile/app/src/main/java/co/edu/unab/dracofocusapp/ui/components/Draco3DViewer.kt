@@ -25,8 +25,6 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberNodes
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Visor 3D interactivo de Draco usando Google Filament / SceneView.
@@ -48,10 +46,9 @@ fun Draco3DViewer(
     LaunchedEffect(assetPath, modelLoader) {
         loadFailed = false
         try {
-            val loaded = withContext(Dispatchers.IO) {
-                modelLoader.createModelInstance(assetFileLocation = assetPath)
-            }
-            modelInstance = loaded
+            // loadModelInstance lee el archivo fuera del hilo UI pero crea los recursos
+            // de Filament en el hilo principal (requerido por Filament).
+            modelInstance = modelLoader.loadModelInstance(fileLocation = assetPath)
         } catch (_: Throwable) {
             loadFailed = true
         }
