@@ -32,6 +32,8 @@ import co.edu.unab.dracofocusapp.DracoFocusApplication
 import co.edu.unab.dracofocusapp.R
 import co.edu.unab.dracofocusapp.main.BottomNavItem
 import co.edu.unab.dracofocusapp.theme.AppColorScheme
+import co.edu.unab.dracofocusapp.ui.components.Draco3DViewer
+import co.edu.unab.dracofocusapp.ui.components.DracoMood
 import co.edu.unab.dracofocusapp.viewmodel.ProfileViewModel
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -76,13 +78,12 @@ fun HomeScreen(navController: NavController) {
         getDracoMotivationalPhrase(dailyXp, dailyGoal)
     }
 
-    val selectedVideo = remember(dailyProgress) {
-        if (dailyProgress >= 0.9f) {
-            R.raw.dracomuymuyfeliz
-        } else if (dailyProgress >= 0.5f) {
-            listOf(R.raw.dracoidleidle, R.raw.dracotomandocafe).random()
-        } else {
-            R.raw.dracomuitotriste
+    val dracoMood = remember(dailyProgress, profileState.currentStreak) {
+        when {
+            dailyProgress >= 0.9f -> DracoMood.CELEBRATING
+            profileState.currentStreak >= 3 -> DracoMood.STREAK_FIRE
+            dailyProgress >= 0.5f -> DracoMood.IDLE
+            else -> DracoMood.SLEEPY
         }
     }
 
@@ -109,7 +110,7 @@ fun HomeScreen(navController: NavController) {
         onLessonsClick = { navigateTab("lecciones") },
         onMuseumClick = { navigateTab("museo_dracarte") },
         onProgressClick = { navigateTab(BottomNavItem.Avances.route) },
-        mascotContent = { DracoVideo(videoRes = selectedVideo) },
+        mascotContent = { Draco3DViewer(mood = dracoMood, size = 220.dp) },
     )
 }
 
