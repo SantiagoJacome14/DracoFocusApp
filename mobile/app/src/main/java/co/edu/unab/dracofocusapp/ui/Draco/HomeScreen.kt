@@ -39,7 +39,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -74,8 +77,14 @@ fun HomeScreen(navController: NavController) {
     val dailyGoal = profileState.dailyGoal.coerceAtLeast(1)
     val dailyProgress = (dailyXp.toFloat() / dailyGoal.toFloat()).coerceIn(0f, 1f)
 
-    val dracoPhrase = remember(dailyXp, dailyGoal) {
-        getDracoMotivationalPhrase(dailyXp, dailyGoal)
+    var dracoTapCount by remember { mutableIntStateOf(0) }
+
+    val dracoPhrase = remember(dailyXp, dailyGoal, dracoTapCount) {
+        if (dracoTapCount == 0) {
+            getDracoMotivationalPhrase(dailyXp, dailyGoal)
+        } else {
+            getDracoTapPhrase(dracoTapCount)
+        }
     }
 
     val dracoMood = remember(dailyProgress, profileState.currentStreak) {
@@ -115,8 +124,9 @@ fun HomeScreen(navController: NavController) {
                 mood = dracoMood,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 180.dp, max = 260.dp)
-                    .aspectRatio(1.1f),
+                    .heightIn(min = 190.dp, max = 250.dp)
+                    .aspectRatio(1.15f),
+                onTap = { dracoTapCount += 1 },
             )
         },
     )
@@ -345,6 +355,17 @@ fun getDracoMotivationalPhrase(dailyXp: Int, dailyGoal: Int): String {
         progress < 1f -> halfXpPhrases.random()
         else -> completedPhrases.random()
     }
+}
+
+fun getDracoTapPhrase(tapCount: Int): String {
+    val reactions = listOf(
+        "¡Hey! Draco está recargando fuego para tu próxima sesión 🔥",
+        "¡Listo para programar! ¿Arrancamos un Dracomodoro? ⏱️",
+        "¡Cada lección completada desbloquea piezas en tu museo! 🏛️",
+        "Draco confía en tu constancia. ¡Un bloque de enfoque más! ⚡",
+        "¡Choca esas garras! Sigamos sumando XP hoy 🐉✨",
+    )
+    return reactions[(tapCount - 1).coerceAtLeast(0) % reactions.size]
 }
 @Composable
 fun MejorButton(
