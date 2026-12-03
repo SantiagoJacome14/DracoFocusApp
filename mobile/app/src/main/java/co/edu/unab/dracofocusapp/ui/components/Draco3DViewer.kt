@@ -62,10 +62,12 @@ fun Draco3DViewer(
         return
     }
 
+    val containerModifier = if (modifier == Modifier) Modifier.size(size) else modifier
+
     val instance = modelInstance
     if (instance == null) {
         Box(
-            modifier = modifier.size(size),
+            modifier = containerModifier,
             contentAlignment = Alignment.Center,
         ) {
             DracoMascot(mood = mood, size = size * 0.8f, showBadge = false)
@@ -101,7 +103,7 @@ fun Draco3DViewer(
     var yawAngle by remember { mutableStateOf(0f) }
 
     Box(
-        modifier = modifier.size(size),
+        modifier = containerModifier,
         contentAlignment = Alignment.Center,
     ) {
         Scene(

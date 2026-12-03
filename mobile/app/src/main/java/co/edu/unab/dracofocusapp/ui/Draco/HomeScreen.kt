@@ -110,7 +110,15 @@ fun HomeScreen(navController: NavController) {
         onLessonsClick = { navigateTab("lecciones") },
         onMuseumClick = { navigateTab("museo_dracarte") },
         onProgressClick = { navigateTab(BottomNavItem.Avances.route) },
-        mascotContent = { Draco3DViewer(mood = dracoMood, size = 220.dp) },
+        mascotContent = {
+            Draco3DViewer(
+                mood = dracoMood,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 180.dp, max = 260.dp)
+                    .aspectRatio(1.1f),
+            )
+        },
     )
 }
 
@@ -242,20 +250,20 @@ fun HomeContent(
             // ---------- BOTONES ----------
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                MejorButton("ESTUDIAR", R.drawable.ic_study, Color(0xFF1F0980), onStudyClick)
-                MejorButton("LECCIONES", R.drawable.ic_book, Color(0xFF22DDF2), onLessonsClick)
+                MejorButton("ESTUDIAR", R.drawable.ic_study, Color(0xFF1F0980), Modifier.weight(1f), onStudyClick)
+                MejorButton("LECCIONES", R.drawable.ic_book, Color(0xFF22DDF2), Modifier.weight(1f), onLessonsClick)
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                MejorButton("MUSEO", R.drawable.ic_museum, Color(0xFF22DDF2), onMuseumClick)
-                MejorButton("AVANCES", R.drawable.ic_calendar, Color(0xFF1F0980), onProgressClick)
+                MejorButton("MUSEO", R.drawable.ic_museum, Color(0xFF22DDF2), Modifier.weight(1f), onMuseumClick)
+                MejorButton("AVANCES", R.drawable.ic_calendar, Color(0xFF1F0980), Modifier.weight(1f), onProgressClick)
             }
 
             Spacer(Modifier.height(30.dp)) // margen final para que no quede pegado al borde
@@ -339,14 +347,20 @@ fun getDracoMotivationalPhrase(dailyXp: Int, dailyGoal: Int): String {
     }
 }
 @Composable
-fun MejorButton(text: String, icon: Int, color: Color, onClick: () -> Unit) {
+fun MejorButton(
+    text: String,
+    icon: Int,
+    color: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = color),
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .width(170.dp)
-            .height(70.dp)
+        modifier = modifier
+            .heightIn(min = 64.dp)
+            .height(68.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -356,14 +370,15 @@ fun MejorButton(text: String, icon: Int, color: Color, onClick: () -> Unit) {
             Image(
                 painter = painterResource(id = icon),
                 contentDescription = null,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 text,
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp
+                fontSize = 14.sp,
+                maxLines = 1,
             )
         }
     }
