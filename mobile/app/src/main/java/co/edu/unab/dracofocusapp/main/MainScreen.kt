@@ -98,35 +98,32 @@ fun BottomNavigationBar(navController: NavHostController) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .background(Color(0xFF0D1117))
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(elevation = 16.dp, shape = RoundedCornerShape(28.dp))
-                .clip(RoundedCornerShape(28.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF1B263E), Color(0xFF121A2D)),
-                    )
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(28.dp))
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .shadow(elevation = 16.dp, shape = RoundedCornerShape(999.dp))
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xFF161B22))
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEach { item ->
                 val isSelected = currentRoute == item.route
                 val itemColor by animateColorAsState(
-                    targetValue = if (isSelected) DracoCyan else Color(0xFF7B8BA5),
+                    targetValue = if (isSelected) Color(0xFF67E8F9) else Color(0xFF64748B),
                     animationSpec = tween(220),
                     label = "navItemColor",
                 )
 
                 Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -137,9 +134,9 @@ fun BottomNavigationBar(navController: NavHostController) {
                                 restoreState = true
                             }
                         }
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Icon(
                         imageVector = item.vectorIcon ?: Icons.Rounded.Home,
@@ -150,7 +147,7 @@ fun BottomNavigationBar(navController: NavHostController) {
                     Text(
                         text = item.label,
                         color = itemColor,
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     )
                 }

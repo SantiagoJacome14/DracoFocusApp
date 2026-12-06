@@ -99,9 +99,6 @@ dependencies {
     // Carga de imágenes remotas (foto de perfil)
     implementation("io.coil-kt:coil-compose:2.6.0")
 
-    // Visor 3D (Google Filament / SceneView)
-    implementation("io.github.sceneview:sceneview:2.3.0")
-
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
