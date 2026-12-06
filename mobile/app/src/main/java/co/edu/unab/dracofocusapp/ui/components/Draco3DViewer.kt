@@ -124,13 +124,13 @@ fun Draco3DViewer(
     val modelNode = remember(instance) {
         ModelNode(
             modelInstance = instance,
-            scaleToUnits = 1.12f,
-            centerOrigin = Position(0f, -0.04f, 0f),
+            scaleToUnits = 1.22f,
+            centerOrigin = Position(0f, 0f, 0f),
         )
     }
 
     val cameraNode = rememberCameraNode(engine) {
-        position = Position(x = 0f, y = 0.05f, z = 2.75f)
+        position = Position(x = 0f, y = 0.02f, z = 2.65f)
     }
 
     val cameraManipulator = rememberCameraManipulator(
@@ -141,7 +141,18 @@ fun Draco3DViewer(
         add(modelNode)
     }
 
-    var yawAngle by remember { mutableFloatStateOf(0f) }
+    val tapSpin = remember { Animatable(0f) }
+    LaunchedEffect(tapTrigger) {
+        if (tapTrigger > 0) {
+            tapSpin.snapTo(0f)
+            tapSpin.animateTo(
+                targetValue = 360f,
+                animationSpec = tween(durationMillis = 650),
+            )
+            tapSpin.snapTo(0f)
+        }
+    }
+
     var elapsedFrames by remember { mutableFloatStateOf(0f) }
 
     Box(
@@ -181,12 +192,11 @@ fun Draco3DViewer(
                 },
             ),
             onFrame = {
-                elapsedFrames += 0.04f
-                val idleFloatY = sin(elapsedFrames) * 0.03f
-                spinImpulse *= 0.92f
-                yawAngle = (yawAngle + 0.35f + spinImpulse) % 360f
+                elapsedFrames += 0.035f
+                val idleFloatY = sin(elapsedFrames) * 0.025f
+                val gentleSway = sin(elapsedFrames * 0.7f) * 8f
                 modelNode.position = Position(x = 0f, y = idleFloatY, z = 0f)
-                modelNode.rotation = Rotation(x = 0f, y = yawAngle, z = 0f)
+                modelNode.rotation = Rotation(x = 0f, y = gentleSway + tapSpin.value, z = 0f)
                 modelNode.scale = Scale(bounceScale.value)
             },
         )
