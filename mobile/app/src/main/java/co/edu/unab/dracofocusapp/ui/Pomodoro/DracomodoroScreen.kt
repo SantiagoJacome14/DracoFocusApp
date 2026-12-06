@@ -6,16 +6,20 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import java.util.Locale
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -97,7 +101,8 @@ private val ZenCard = Color(0xFF161B22)
 @Composable
 fun DracomodoroScreen(
     viewModel: DracomodoroViewModel,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onNavigateToLessons: () -> Unit = {},
 ) {
     val uiState = viewModel.uiState
     val context = LocalContext.current
@@ -137,6 +142,7 @@ fun DracomodoroScreen(
             if (workDelta != 0) viewModel.adjustWorkMinutes(workDelta)
             if (restDelta != 0) viewModel.adjustRestMinutes(restDelta)
         },
+        onNavigateToLessons = onNavigateToLessons,
         mascotSlot = { mood ->
             Draco3DViewer(
                 mood = mood,
@@ -158,6 +164,7 @@ fun DracomodoroContent(
     onAdjustWork: (Int) -> Unit,
     onAdjustRest: (Int) -> Unit,
     onApplyPreset: (workDelta: Int, restDelta: Int) -> Unit = { _, _ -> },
+    onNavigateToLessons: () -> Unit = {},
     mascotSlot: @Composable (DracoMood) -> Unit = { mood ->
         DracoMascot(mood = mood, size = 136.dp, showBadge = true)
     },
@@ -197,7 +204,14 @@ fun DracomodoroContent(
         label = "pomoSweep",
     )
 
-    val timeDisplay = String.format("%02d:%02d", uiState.secondsLeft / 60, uiState.secondsLeft % 60)
+    val timeDisplay = String.format(Locale.getDefault(), "%02d:%02d", uiState.secondsLeft / 60, uiState.secondsLeft % 60)
+
+    var dismissedLessonPrompt by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.status) {
+        if (uiState.status == PomodoroStatus.IDLE || uiState.status == PomodoroStatus.COMPLETED) {
+            dismissedLessonPrompt = false
+        }
+    }
 
     val circleScale = remember { Animatable(1f) }
     var isFirstModeRender by remember { mutableStateOf(true) }
@@ -258,6 +272,69 @@ fun DracomodoroContent(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+
+        AnimatedVisibility(
+            visible = isRunning && isWorkMode && !dismissedLessonPrompt,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = ZenCard,
+                border = BorderStroke(1.dp, ZenCyan.copy(alpha = 0.35f)),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "Enfoque iniciado",
+                        color = ZenCyan,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "¿Practicas una lección mientras corre el tiempo?",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 12.sp,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = onNavigateToLessons,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ZenCyan,
+                                contentColor = ZenBg,
+                            ),
+                            contentPadding = PaddingValues(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "Ir a Lecciones →",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        TextButton(
+                            onClick = { dismissedLessonPrompt = true },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "Solo cronómetro",
+                                color = Color(0xFF94A3B8),
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         // Draco 3D reactivo
         mascotSlot(dracoMood)

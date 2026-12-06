@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.edu.unab.dracofocusapp.core.common.safeSuspendCall
 import co.edu.unab.dracofocusapp.data.local.datastore.PomodoroDataStore
 import co.edu.unab.dracofocusapp.data.local.datastore.PomodoroStatePrefs
 import co.edu.unab.dracofocusapp.data.remote.ApiService
@@ -19,6 +20,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.Locale
 import android.util.Log
 
 enum class PomodoroStatus { IDLE, RUNNING, PAUSED, COMPLETED }
@@ -44,6 +48,7 @@ class DracomodoroViewModel(
         private set
 
     private var timerJob: Job? = null
+    private val dataStoreMutex = Mutex()
 
     init {
         viewModelScope.launch {
@@ -139,6 +144,7 @@ class DracomodoroViewModel(
         
         val remainingMillis = uiState.secondsLeft * 1000L
         uiState = uiState.copy(status = PomodoroStatus.PAUSED)
+        PomodoroNotifier.clearOngoingTimer(appContext)
         saveToDataStore(remainingTimeAtPause = remainingMillis)
     }
 
@@ -151,6 +157,7 @@ class DracomodoroViewModel(
         timerJob?.cancel()
         val resetSeconds = if (uiState.mode == PomodoroMode.WORK) uiState.workMinutes * 60 else uiState.restMinutes * 60
         uiState = uiState.copy(status = PomodoroStatus.IDLE, secondsLeft = resetSeconds)
+        PomodoroNotifier.clearOngoingTimer(appContext)
         saveToDataStore(expectedEndTime = 0, remainingTimeAtPause = 0)
     }
 
@@ -198,10 +205,20 @@ class DracomodoroViewModel(
     private fun startTicking(targetTime: Long) {
         timerJob?.cancel()
         timerJob = viewModelScope.launch {
+            var lastNotifiedSecond = -1
             while (true) {
                 val now = clock.currentTimeMillis()
                 val remaining = ((targetTime - now) / 1000).toInt().coerceAtLeast(0)
                 uiState = uiState.copy(secondsLeft = remaining)
+                if (remaining != lastNotifiedSecond && remaining > 0) {
+                    lastNotifiedSecond = remaining
+                    val formatted = String.format(Locale.getDefault(), "%02d:%02d", remaining / 60, remaining % 60)
+                    PomodoroNotifier.showOngoingTimer(
+                        context = appContext,
+                        timeDisplay = formatted,
+                        isWorkMode = uiState.mode == PomodoroMode.WORK,
+                    )
+                }
                 
                 if (remaining <= 0) {
                     handleTimerFinished(uiState.mode)
@@ -247,18 +264,27 @@ class DracomodoroViewModel(
         expectedEndTime: Long? = null,
         remainingTimeAtPause: Long? = null
     ) {
+        val statusSnapshot = uiState.status.name
+        val modeSnapshot = uiState.mode.name
+        val workSnapshot = uiState.workMinutes
+        val restSnapshot = uiState.restMinutes
+
         viewModelScope.launch {
-            val currentState = dataStore.pomodoroState.first()
-            dataStore.saveState(
-                PomodoroStatePrefs(
-                    status = uiState.status.name,
-                    mode = uiState.mode.name,
-                    expectedEndTime = expectedEndTime ?: currentState.expectedEndTime,
-                    remainingTimeAtPause = remainingTimeAtPause ?: currentState.remainingTimeAtPause,
-                    workDurationMins = uiState.workMinutes,
-                    restDurationMins = uiState.restMinutes
-                )
-            )
+            dataStoreMutex.withLock {
+                safeSuspendCall {
+                    val currentState = dataStore.pomodoroState.first()
+                    dataStore.saveState(
+                        PomodoroStatePrefs(
+                            status = statusSnapshot,
+                            mode = modeSnapshot,
+                            expectedEndTime = expectedEndTime ?: currentState.expectedEndTime,
+                            remainingTimeAtPause = remainingTimeAtPause ?: currentState.remainingTimeAtPause,
+                            workDurationMins = workSnapshot,
+                            restDurationMins = restSnapshot
+                        )
+                    )
+                }
+            }
         }
     }
 

@@ -78,6 +78,9 @@ import co.edu.unab.dracofocusapp.theme.DracoGreen
 import co.edu.unab.dracofocusapp.ui.components.Draco3DViewer
 import co.edu.unab.dracofocusapp.ui.components.DracoMascot
 import co.edu.unab.dracofocusapp.ui.components.DracoMood
+import co.edu.unab.dracofocusapp.viewmodel.DracomodoroUiState
+import co.edu.unab.dracofocusapp.viewmodel.PomodoroMode
+import co.edu.unab.dracofocusapp.viewmodel.PomodoroStatus
 import co.edu.unab.dracofocusapp.viewmodel.ProfileViewModel
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -107,6 +110,7 @@ private val ZenTrack = Color(0xFF1E293B)
 @Composable
 fun HomeScreen(
     navController: NavController,
+    pomodoroState: DracomodoroUiState? = null,
     onProfileClick: () -> Unit = { navController.navigate(BottomNavItem.Perfil.route) },
 ) {
     val app = LocalContext.current.applicationContext as DracoFocusApplication
@@ -139,8 +143,10 @@ fun HomeScreen(
         }
     }
 
-    val dracoMood = remember(dailyProgress, profileState.currentStreak) {
+    val dracoMood = remember(dailyProgress, profileState.currentStreak, pomodoroState?.status, pomodoroState?.mode) {
         when {
+            pomodoroState?.status == PomodoroStatus.RUNNING && pomodoroState.mode == PomodoroMode.WORK -> DracoMood.FOCUSING
+            pomodoroState?.status == PomodoroStatus.RUNNING && pomodoroState.mode == PomodoroMode.BREAK -> DracoMood.RESTING
             dailyProgress >= 0.9f -> DracoMood.CELEBRATING
             profileState.currentStreak >= 3 -> DracoMood.STREAK_FIRE
             dailyProgress >= 0.5f -> DracoMood.IDLE
@@ -170,7 +176,11 @@ fun HomeScreen(
     HomeContent(
         state = uiState,
         onStudyClick = { navigateTab(BottomNavItem.Pomodoro.route) },
-        onMuseumClick = { navigateTab(AppRoutes.MUSEO_DRACARTE) },
+        onMuseumClick = {
+            navController.navigate(AppRoutes.MUSEO_DRACARTE) {
+                launchSingleTop = true
+            }
+        },
         onProfileClick = onProfileClick,
         mascotContent = {
             Draco3DViewer(

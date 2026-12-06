@@ -84,6 +84,17 @@ fun Draco3DViewer(
     val bounceScale = remember { Animatable(1f) }
     val tapSpin = remember { Animatable(0f) }
 
+    LaunchedEffect(mood) {
+        if (mood == DracoMood.CELEBRATING) {
+            tapSpin.snapTo(0f)
+            tapSpin.animateTo(
+                targetValue = 360f,
+                animationSpec = tween(durationMillis = 850),
+            )
+            tapSpin.snapTo(0f)
+        }
+    }
+
     LaunchedEffect(tapTrigger) {
         if (tapTrigger > 0) {
             bounceScale.snapTo(1f)
@@ -246,34 +257,34 @@ fun Draco3DViewer(
 
                 val (posY, rotX, rotY, rotZ) = when (mood) {
                     DracoMood.SLEEPY -> Quad(
-                        -0.04f + sin(elapsedFrames) * 0.014f,
-                        11f + sin(elapsedFrames) * 2.5f,
-                        sin(elapsedFrames * 0.5f) * 4f,
+                        -0.07f + sin(elapsedFrames) * 0.014f,
+                        22f + sin(elapsedFrames) * 3f,
+                        sin(elapsedFrames * 0.45f) * 5f,
                         0f,
                     )
                     DracoMood.FOCUSING -> Quad(
                         sin(elapsedFrames) * 0.012f,
-                        -3f,
+                        -4f,
                         sin(elapsedFrames * 0.6f) * 3.5f,
                         0f,
                     )
                     DracoMood.RESTING -> Quad(
-                        sin(elapsedFrames) * 0.022f,
-                        2f,
-                        sin(elapsedFrames * 0.5f) * 7f,
-                        sin(elapsedFrames * 0.8f) * 3.5f,
+                        sin(elapsedFrames) * 0.024f,
+                        4f,
+                        sin(elapsedFrames * 0.5f) * 9f,
+                        sin(elapsedFrames * 0.8f) * 4.5f,
                     )
                     DracoMood.STREAK_FIRE -> Quad(
-                        0.02f + sin(elapsedFrames) * 0.03f,
-                        -5f,
-                        sin(elapsedFrames * 0.9f) * 11f,
+                        0.02f + sin(elapsedFrames) * 0.032f,
+                        -6f,
+                        sin(elapsedFrames * 0.9f) * 12f,
                         0f,
                     )
                     DracoMood.CELEBRATING -> Quad(
-                        abs(sin(elapsedFrames * 1.4f)) * 0.065f,
-                        -4f,
-                        sin(elapsedFrames * 1.2f) * 16f,
-                        sin(elapsedFrames * 1.4f) * 4f,
+                        abs(sin(elapsedFrames * 1.5f)) * 0.085f,
+                        -6f,
+                        sin(elapsedFrames * 1.2f) * 18f,
+                        sin(elapsedFrames * 1.5f) * 5f,
                     )
                     DracoMood.IDLE -> Quad(
                         sin(elapsedFrames) * 0.024f,
@@ -288,6 +299,19 @@ fun Draco3DViewer(
                 modelNode.scale = Scale(bounceScale.value)
             },
         )
+
+        if (mood == DracoMood.SLEEPY) {
+            val zOffset = (sin(elapsedFrames) * 5f).dp
+            Text(
+                text = "Z z",
+                color = Color(0xFF94A3B8).copy(alpha = 0.85f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 18.dp + zOffset.coerceAtLeast(0.dp), end = 24.dp),
+            )
+        }
 
         if (showMoodBadge) {
             Box(

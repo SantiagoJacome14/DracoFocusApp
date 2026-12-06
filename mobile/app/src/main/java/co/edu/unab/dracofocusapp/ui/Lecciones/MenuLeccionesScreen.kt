@@ -96,9 +96,7 @@ fun MenuLeccionesScreen(navController: NavController) {
             Spacer(modifier = Modifier.height(32.dp))
 
             TextButton(
-                onClick = { navController.navigate("draco") {
-                    popUpTo("draco") { inclusive = false }
-                }}
+                onClick = { navController.popBackStack() }
             ) {
                 Text("Volver", color = Color.LightGray, fontSize = 16.sp)
             }
