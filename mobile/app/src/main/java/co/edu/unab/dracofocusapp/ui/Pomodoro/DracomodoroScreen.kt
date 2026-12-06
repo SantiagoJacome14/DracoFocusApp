@@ -8,39 +8,77 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import co.edu.unab.dracofocusapp.R
 import co.edu.unab.dracofocusapp.theme.AppColorScheme
+import co.edu.unab.dracofocusapp.theme.DracoGreen
+import co.edu.unab.dracofocusapp.ui.components.Draco3DViewer
 import co.edu.unab.dracofocusapp.ui.components.DracoMascot
 import co.edu.unab.dracofocusapp.ui.components.DracoMood
 import co.edu.unab.dracofocusapp.util.SoundEffect
@@ -51,6 +89,10 @@ import co.edu.unab.dracofocusapp.viewmodel.PomodoroMode
 import co.edu.unab.dracofocusapp.viewmodel.PomodoroStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private val ZenBg = Color(0xFF0D1117)
+private val ZenCyan = Color(0xFF67E8F9)
+private val ZenCard = Color(0xFF161B22)
 
 @Composable
 fun DracomodoroScreen(
@@ -75,8 +117,12 @@ fun DracomodoroScreen(
         }
     }
 
+    val totalPhaseSeconds = (if (uiState.mode == PomodoroMode.WORK) uiState.workMinutes else uiState.restMinutes)
+        .coerceAtLeast(1) * 60
+
     DracomodoroContent(
         uiState = uiState,
+        totalPhaseSeconds = totalPhaseSeconds,
         onStartOrResume = {
             SoundManager.play(context, SoundEffect.TIMER_START)
             if (uiState.status == PomodoroStatus.PAUSED) viewModel.onResume()
@@ -87,216 +133,307 @@ fun DracomodoroScreen(
         onSkipPhase = { viewModel.onSkipPhase() },
         onAdjustWork = { viewModel.adjustWorkMinutes(it) },
         onAdjustRest = { viewModel.adjustRestMinutes(it) },
+        onApplyPreset = { workDelta, restDelta ->
+            if (workDelta != 0) viewModel.adjustWorkMinutes(workDelta)
+            if (restDelta != 0) viewModel.adjustRestMinutes(restDelta)
+        },
+        mascotSlot = { mood ->
+            Draco3DViewer(
+                mood = mood,
+                size = 136.dp,
+                showMoodBadge = true,
+            )
+        },
     )
 }
 
 @Composable
 fun DracomodoroContent(
     uiState: DracomodoroUiState,
+    totalPhaseSeconds: Int = (if (uiState.mode == PomodoroMode.WORK) uiState.workMinutes else uiState.restMinutes).coerceAtLeast(1) * 60,
     onStartOrResume: () -> Unit,
     onPause: () -> Unit,
     onReset: () -> Unit,
     onSkipPhase: () -> Unit,
     onAdjustWork: (Int) -> Unit,
     onAdjustRest: (Int) -> Unit,
+    onApplyPreset: (workDelta: Int, restDelta: Int) -> Unit = { _, _ -> },
+    mascotSlot: @Composable (DracoMood) -> Unit = { mood ->
+        DracoMascot(mood = mood, size = 136.dp, showBadge = true)
+    },
 ) {
-    // Evitar parpadeos de carga inicial
     if (!uiState.isInitialized) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = Color(0xFF22DDF2))
+        Box(
+            modifier = Modifier.fillMaxSize().background(ZenBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = ZenCyan)
         }
         return
     }
 
+    val haptics = LocalHapticFeedback.current
     val isWorkMode = uiState.mode == PomodoroMode.WORK
     val isRunning = uiState.status == PomodoroStatus.RUNNING
+    val accentColor by animateColorAsState(
+        targetValue = if (isWorkMode) ZenCyan else DracoGreen,
+        animationSpec = tween(durationMillis = 450),
+        label = "pomoAccent",
+    )
 
-    val circleSize by animateDpAsState(
-        targetValue = if (isWorkMode) 220.dp else 250.dp,
-        animationSpec = tween(durationMillis = 800),
-        label = "circleSize"
+    val dracoMood = when {
+        uiState.status == PomodoroStatus.COMPLETED -> DracoMood.CELEBRATING
+        isRunning && isWorkMode -> DracoMood.FOCUSING
+        !isWorkMode -> DracoMood.RESTING
+        uiState.status == PomodoroStatus.PAUSED -> DracoMood.SLEEPY
+        else -> DracoMood.IDLE
+    }
+
+    val rawProgress = (uiState.secondsLeft.toFloat() / totalPhaseSeconds.coerceAtLeast(1).toFloat())
+        .coerceIn(0f, 1f)
+    val animatedSweep by animateFloatAsState(
+        targetValue = rawProgress * 360f,
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "pomoSweep",
     )
 
     val timeDisplay = String.format("%02d:%02d", uiState.secondsLeft / 60, uiState.secondsLeft % 60)
-    val dracoCyan = Color(0xFF22DDF2)
-    val runningGreen = Color(0xFF58FF99)
-    val circleBorderColor by animateColorAsState(
-        targetValue = if (isRunning) runningGreen else dracoCyan,
-        animationSpec = tween(durationMillis = 400),
-        label = "circleBorderColor"
-    )
 
-    // Destello + "pop" del círculo cuando cambia de modo (trabajo <-> descanso),
-    // para que el cambio se note claramente. Se omite en la primera composición.
-    val flashColor = if (isWorkMode) dracoCyan else runningGreen
-    val flashAlpha = remember { Animatable(0f) }
     val circleScale = remember { Animatable(1f) }
     var isFirstModeRender by remember { mutableStateOf(true) }
-
     LaunchedEffect(uiState.mode) {
         if (isFirstModeRender) {
             isFirstModeRender = false
         } else {
             launch {
-                flashAlpha.snapTo(0.5f)
-                flashAlpha.animateTo(0f, tween(700))
-            }
-            launch {
                 circleScale.snapTo(1f)
-                circleScale.animateTo(1.18f, tween(220))
-                circleScale.animateTo(1f, tween(350))
+                circleScale.animateTo(1.08f, tween(200))
+                circleScale.animateTo(1f, tween(320))
             }
         }
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B132B), Color(0xFF1C2541)))),
-        contentAlignment = Alignment.TopCenter
+            .background(ZenBg)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(flashColor.copy(alpha = flashAlpha.value))
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        // Header minimalista
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val dracoMood = when {
-                uiState.status == PomodoroStatus.COMPLETED -> DracoMood.CELEBRATING
-                isRunning && isWorkMode -> DracoMood.FOCUSING
-                isRunning && !isWorkMode -> DracoMood.RESTING
-                !isWorkMode -> DracoMood.RESTING
-                else -> DracoMood.IDLE
-            }
-            DracoMascot(
-                mood = dracoMood,
-                size = 132.dp,
+            Text(
+                text = "Dracomodoro",
+                color = Color(0xFFF1F5F9),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text("Dracomodoro", color = dracoCyan, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-
             AnimatedContent(
                 targetState = isWorkMode,
                 transitionSpec = {
                     (slideInVertically { it / 2 } + fadeIn()) togetherWith
                         (slideOutVertically { -it / 2 } + fadeOut())
                 },
-                label = "modeLabel"
+                label = "modeLabel",
             ) { workMode ->
-                Text(
-                    if (workMode) "Modo Trabajo" else "Modo Descanso",
-                    color = Color(0xFFa2faf6),
-                    fontSize = 18.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(circleSize)
-                    .scale(circleScale.value)
-                    .border(8.dp, circleBorderColor, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(timeDisplay, color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(modifier = Modifier.height(40.dp))
-
-            // UI PULIDA: Botones unificados
-            Surface(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(28.dp),
-                color = Color(0xFF1C2541),
-                border = BorderStroke(1.dp, dracoCyan)
-            ) {
-                Row(modifier = Modifier.fillMaxSize()) {
-                    if (!isRunning) {
-                        Button(
-                            onClick = onStartOrResume,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                            shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
-                            contentPadding = PaddingValues(0.dp)
-                        ) { Text("INICIAR", color = Color.White, fontWeight = FontWeight.Bold) }
-                    } else {
-                        Button(
-                            onClick = onPause,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                            shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
-                            contentPadding = PaddingValues(0.dp)
-                        ) { Text("PAUSAR", color = Color.White, fontWeight = FontWeight.Bold) }
-                    }
-
-                    VerticalDivider(color = dracoCyan.copy(alpha = 0.5f), thickness = 1.dp)
-
-                    Button(
-                        onClick = onReset,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                        shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-                        contentPadding = PaddingValues(0.dp)
-                    ) { Text("REINICIAR", color = Color.White, fontWeight = FontWeight.Bold) }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = accentColor.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                ) {
+                    Text(
+                        text = if (workMode) "Enfoque" else "Descanso",
+                        color = accentColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            SkipPhaseButton(
-                isWorkMode = isWorkMode,
-                onSkip = onSkipPhase
-            )
+        Spacer(modifier = Modifier.height(10.dp))
 
-            Spacer(modifier = Modifier.height(32.dp))
+        // Draco 3D reactivo
+        mascotSlot(dracoMood)
 
-            // Configuración modular (solo permitida si no está corriendo)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TimeAdjuster(
-                    label = "TRABAJO",
-                    value = uiState.workMinutes,
-                    color = dracoCyan,
-                    enabled = uiState.status == PomodoroStatus.IDLE,
-                    onDelta = onAdjustWork
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Anillo circular animado
+        Box(
+            modifier = Modifier
+                .size(214.dp)
+                .scale(circleScale.value),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val stroke = 10.dp.toPx()
+                drawArc(
+                    color = Color(0xFF1E293B),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
                 )
-
-                TimeAdjuster(
-                    label = "DESCANSO",
-                    value = uiState.restMinutes,
-                    color = Color(0xFF58FF99),
-                    enabled = uiState.status == PomodoroStatus.IDLE,
-                    onDelta = onAdjustRest
+                drawArc(
+                    brush = Brush.sweepGradient(listOf(accentColor, accentColor.copy(alpha = 0.65f), accentColor)),
+                    startAngle = -90f,
+                    sweepAngle = animatedSweep,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
                 )
             }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = timeDisplay,
+                    color = Color.White,
+                    fontSize = 46.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                )
+                Text(
+                    text = when (uiState.status) {
+                        PomodoroStatus.RUNNING -> "En curso"
+                        PomodoroStatus.PAUSED -> "En pausa"
+                        PomodoroStatus.COMPLETED -> "Completado"
+                        PomodoroStatus.IDLE -> "Listo"
+                    },
+                    color = Color(0xFF94A3B8),
+                    fontSize = 12.sp,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        // Controles principales (Píldora blanca + Reiniciar)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (isRunning) onPause() else onStartOrResume()
+                },
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isRunning) ZenCard else Color(0xFFF1F5F9),
+                    contentColor = if (isRunning) Color.White else Color(0xFF020617),
+                ),
+                border = if (isRunning) BorderStroke(1.dp, accentColor.copy(alpha = 0.5f)) else null,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp),
+            ) {
+                Icon(
+                    imageVector = if (isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (isRunning) "Pausar" else if (uiState.status == PomodoroStatus.PAUSED) "Reanudar" else "Iniciar",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            Surface(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onReset()
+                },
+                shape = RoundedCornerShape(999.dp),
+                color = ZenCard,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
+                modifier = Modifier.size(52.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Reiniciar",
+                        tint = Color(0xFFCBD5E1),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        SkipPhaseButton(
+            isWorkMode = isWorkMode,
+            onSkip = onSkipPhase,
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Presets rápidos cuando está IDLE
+        if (uiState.status == PomodoroStatus.IDLE) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(bottom = 14.dp),
+            ) {
+                PresetChip(
+                    label = "25 / 5",
+                    selected = uiState.workMinutes == 25 && uiState.restMinutes == 5,
+                    onClick = { onApplyPreset(25 - uiState.workMinutes, 5 - uiState.restMinutes) },
+                )
+                PresetChip(
+                    label = "50 / 10",
+                    selected = uiState.workMinutes == 50 && uiState.restMinutes == 10,
+                    onClick = { onApplyPreset(50 - uiState.workMinutes, 10 - uiState.restMinutes) },
+                )
+            }
+        }
+
+        // Ajustadores de tiempo
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            TimeAdjuster(
+                label = "TRABAJO",
+                value = uiState.workMinutes,
+                color = ZenCyan,
+                enabled = uiState.status == PomodoroStatus.IDLE,
+                onDelta = onAdjustWork,
+            )
+            TimeAdjuster(
+                label = "DESCANSO",
+                value = uiState.restMinutes,
+                color = DracoGreen,
+                enabled = uiState.status == PomodoroStatus.IDLE,
+                onDelta = onAdjustRest,
+            )
         }
     }
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun DracomodoroContentPreview() {
-    MaterialTheme(colorScheme = AppColorScheme) {
-        DracomodoroContent(
-            uiState = DracomodoroUiState(
-                status = PomodoroStatus.IDLE,
-                mode = PomodoroMode.WORK,
-                secondsLeft = 25 * 60,
-                workMinutes = 25,
-                restMinutes = 5,
-                isInitialized = true,
-            ),
-            onStartOrResume = {},
-            onPause = {},
-            onReset = {},
-            onSkipPhase = {},
-            onAdjustWork = {},
-            onAdjustRest = {},
+private fun PresetChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) ZenCyan.copy(alpha = 0.16f) else ZenCard,
+        border = BorderStroke(
+            1.dp,
+            if (selected) ZenCyan.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.1f),
+        ),
+    ) {
+        Text(
+            text = label,
+            color = if (selected) ZenCyan else Color(0xFF94A3B8),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         )
     }
 }
@@ -325,7 +462,8 @@ fun SkipPhaseButton(
             onSkip()
             cooldownSeconds = 3
         },
-        enabled = canSkip
+        enabled = canSkip,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Text(
             if (canSkip) {
@@ -333,43 +471,56 @@ fun SkipPhaseButton(
             } else {
                 "Podrás saltar de nuevo en ${cooldownSeconds}s"
             },
-            color = if (canSkip) Color(0xFF8FA3BD) else Color(0xFF4A5568),
-            fontWeight = FontWeight.Bold
+            color = if (canSkip) Color(0xFF94A3B8) else Color(0xFF475569),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
 
 @Composable
 fun TimeAdjuster(
-    label: String, 
-    value: Int, 
-    color: Color, 
+    label: String,
+    value: Int,
+    color: Color,
     enabled: Boolean,
     onDelta: (Int) -> Unit
 ) {
     Column(
         modifier = Modifier
-            .background(Color(0xFF1C2541), RoundedCornerShape(16.dp))
-            .border(1.dp, color.copy(alpha = if (enabled) 0.3f else 0.1f), RoundedCornerShape(16.dp))
-            .padding(12.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(ZenCard)
+            .border(1.dp, color.copy(alpha = if (enabled) 0.25f else 0.08f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, color = if (enabled) Color.Gray else Color.DarkGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(
+            label,
+            color = if (enabled) Color(0xFF94A3B8) else Color(0xFF475569),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             RepeatingIconButton(
                 onClick = { onDelta(-1) },
                 enabled = enabled,
                 icon = Icons.Default.Remove,
                 contentDescription = "Menos",
-                tint = if (enabled) Color.White else Color.Gray
+                tint = if (enabled) Color.White else Color(0xFF475569)
             )
-            Text("$value", color = if (enabled) Color.White else Color.Gray, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "$value",
+                color = if (enabled) Color.White else Color(0xFF64748B),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
             RepeatingIconButton(
                 onClick = { onDelta(1) },
                 enabled = enabled,
                 icon = Icons.Default.Add,
                 contentDescription = "Más",
-                tint = if (enabled) Color.White else Color.Gray
+                tint = if (enabled) Color.White else Color(0xFF475569)
             )
         }
     }
@@ -402,5 +553,28 @@ fun RepeatingIconButton(
 
     IconButton(onClick = onClick, enabled = enabled, interactionSource = interactionSource) {
         Icon(icon, contentDescription, tint = tint)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun DracomodoroContentPreview() {
+    MaterialTheme(colorScheme = AppColorScheme) {
+        DracomodoroContent(
+            uiState = DracomodoroUiState(
+                status = PomodoroStatus.IDLE,
+                mode = PomodoroMode.WORK,
+                secondsLeft = 25 * 60,
+                workMinutes = 25,
+                restMinutes = 5,
+                isInitialized = true,
+            ),
+            onStartOrResume = {},
+            onPause = {},
+            onReset = {},
+            onSkipPhase = {},
+            onAdjustWork = {},
+            onAdjustRest = {},
+        )
     }
 }

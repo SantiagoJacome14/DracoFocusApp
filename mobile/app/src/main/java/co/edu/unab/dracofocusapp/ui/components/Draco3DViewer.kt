@@ -6,11 +6,15 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,13 +26,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import co.edu.unab.dracofocusapp.theme.DracoCyan
 import io.github.sceneview.Scene
 import io.github.sceneview.math.Position
@@ -42,11 +49,14 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberNodes
 import io.github.sceneview.rememberOnGestureListener
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Visor 3D interactivo de Draco usando Google Filament / SceneView con el modelo
- * optimizado (~1.9 MB). Permite rotar 360° con el dedo y reacciona al toque.
+ * Visor 3D interactivo de Draco usando Google Filament / SceneView (~1.9 MB).
+ * Adapta postura, movimiento y efectos de aura/partículas según [DracoMood],
+ * permite rotar 360° con el dedo y hace un giro alegre al tocarlo.
  */
 @Composable
 fun Draco3DViewer(
@@ -54,6 +64,7 @@ fun Draco3DViewer(
     modifier: Modifier = Modifier,
     size: Dp = 216.dp,
     assetPath: String = "draco3d.glb",
+    showMoodBadge: Boolean = false,
     onTap: () -> Unit = {},
 ) {
     val engine = rememberEngine()
@@ -71,11 +82,10 @@ fun Draco3DViewer(
     )
 
     val bounceScale = remember { Animatable(1f) }
-    var spinImpulse by remember { mutableFloatStateOf(0f) }
+    val tapSpin = remember { Animatable(0f) }
 
     LaunchedEffect(tapTrigger) {
         if (tapTrigger > 0) {
-            spinImpulse = 6.5f
             bounceScale.snapTo(1f)
             bounceScale.animateTo(
                 targetValue = 1.12f,
@@ -85,6 +95,17 @@ fun Draco3DViewer(
                 targetValue = 1f,
                 animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow),
             )
+        }
+    }
+
+    LaunchedEffect(tapTrigger) {
+        if (tapTrigger > 0) {
+            tapSpin.snapTo(0f)
+            tapSpin.animateTo(
+                targetValue = 360f,
+                animationSpec = tween(durationMillis = 650),
+            )
+            tapSpin.snapTo(0f)
         }
     }
 
@@ -101,7 +122,7 @@ fun Draco3DViewer(
         .clip(RoundedCornerShape(24.dp))
 
     if (loadFailed) {
-        DracoMascot(mood = mood, size = size, showBadge = false, onTap = onTap, modifier = containerModifier)
+        DracoMascot(mood = mood, size = size, showBadge = showMoodBadge, onTap = onTap, modifier = containerModifier)
         return
     }
 
@@ -141,34 +162,55 @@ fun Draco3DViewer(
         add(modelNode)
     }
 
-    val tapSpin = remember { Animatable(0f) }
-    LaunchedEffect(tapTrigger) {
-        if (tapTrigger > 0) {
-            tapSpin.snapTo(0f)
-            tapSpin.animateTo(
-                targetValue = 360f,
-                animationSpec = tween(durationMillis = 650),
-            )
-            tapSpin.snapTo(0f)
-        }
-    }
-
     var elapsedFrames by remember { mutableFloatStateOf(0f) }
 
     Box(
         modifier = containerModifier,
         contentAlignment = Alignment.Center,
     ) {
+        // Aura + partículas reactivas según estado de ánimo
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val pulse = 0.16f + 0.09f * sin(elapsedFrames * 1.4f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        accentColor.copy(alpha = 0.22f),
-                        accentColor.copy(alpha = 0.05f),
+                        accentColor.copy(alpha = pulse),
+                        accentColor.copy(alpha = pulse * 0.28f),
                         Color.Transparent,
                     ),
                 ),
             )
+
+            when (mood) {
+                DracoMood.STREAK_FIRE -> {
+                    // Chispas doradas ascendentes
+                    for (i in 0..5) {
+                        val phase = (elapsedFrames * 0.6f + i * 0.9f) % 1f
+                        val x = this.size.width * (0.22f + 0.11f * i + 0.03f * sin(elapsedFrames + i))
+                        val y = this.size.height * (0.85f - phase * 0.68f)
+                        drawCircle(
+                            color = Color(0xFFFFB74D).copy(alpha = (1f - phase) * 0.65f),
+                            radius = (2.5f + (i % 2) * 1.5f).dp.toPx(),
+                            center = Offset(x, y),
+                        )
+                    }
+                }
+                DracoMood.CELEBRATING -> {
+                    // Destellos orbitales alegres
+                    for (i in 0..5) {
+                        val angle = elapsedFrames * 1.2f + i * 1.05f
+                        val r = this.size.minDimension * 0.38f
+                        val x = center.x + cos(angle) * r
+                        val y = center.y + sin(angle) * r * 0.7f
+                        drawCircle(
+                            color = accentColor.copy(alpha = 0.55f),
+                            radius = 3.dp.toPx(),
+                            center = Offset(x, y),
+                        )
+                    }
+                }
+                else -> Unit
+            }
         }
 
         Scene(
@@ -192,13 +234,79 @@ fun Draco3DViewer(
                 },
             ),
             onFrame = {
-                elapsedFrames += 0.035f
-                val idleFloatY = sin(elapsedFrames) * 0.025f
-                val gentleSway = sin(elapsedFrames * 0.7f) * 8f
-                modelNode.position = Position(x = 0f, y = idleFloatY, z = 0f)
-                modelNode.rotation = Rotation(x = 0f, y = gentleSway + tapSpin.value, z = 0f)
+                val speed = when (mood) {
+                    DracoMood.SLEEPY -> 0.02f
+                    DracoMood.RESTING -> 0.025f
+                    DracoMood.FOCUSING -> 0.03f
+                    DracoMood.IDLE -> 0.035f
+                    DracoMood.STREAK_FIRE -> 0.05f
+                    DracoMood.CELEBRATING -> 0.065f
+                }
+                elapsedFrames += speed
+
+                val (posY, rotX, rotY, rotZ) = when (mood) {
+                    DracoMood.SLEEPY -> Quad(
+                        -0.04f + sin(elapsedFrames) * 0.014f,
+                        11f + sin(elapsedFrames) * 2.5f,
+                        sin(elapsedFrames * 0.5f) * 4f,
+                        0f,
+                    )
+                    DracoMood.FOCUSING -> Quad(
+                        sin(elapsedFrames) * 0.012f,
+                        -3f,
+                        sin(elapsedFrames * 0.6f) * 3.5f,
+                        0f,
+                    )
+                    DracoMood.RESTING -> Quad(
+                        sin(elapsedFrames) * 0.022f,
+                        2f,
+                        sin(elapsedFrames * 0.5f) * 7f,
+                        sin(elapsedFrames * 0.8f) * 3.5f,
+                    )
+                    DracoMood.STREAK_FIRE -> Quad(
+                        0.02f + sin(elapsedFrames) * 0.03f,
+                        -5f,
+                        sin(elapsedFrames * 0.9f) * 11f,
+                        0f,
+                    )
+                    DracoMood.CELEBRATING -> Quad(
+                        abs(sin(elapsedFrames * 1.4f)) * 0.065f,
+                        -4f,
+                        sin(elapsedFrames * 1.2f) * 16f,
+                        sin(elapsedFrames * 1.4f) * 4f,
+                    )
+                    DracoMood.IDLE -> Quad(
+                        sin(elapsedFrames) * 0.024f,
+                        0f,
+                        sin(elapsedFrames * 0.7f) * 8f,
+                        0f,
+                    )
+                }
+
+                modelNode.position = Position(x = 0f, y = posY, z = 0f)
+                modelNode.rotation = Rotation(x = rotX, y = rotY + tapSpin.value, z = rotZ)
                 modelNode.scale = Scale(bounceScale.value)
             },
         )
+
+        if (showMoodBadge) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 6.dp)
+                    .background(Color(0xFF0D1117).copy(alpha = 0.82f), RoundedCornerShape(999.dp))
+                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = mood.badgeLabel,
+                    color = accentColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
     }
 }
+
+private data class Quad(val a: Float, val b: Float, val c: Float, val d: Float)

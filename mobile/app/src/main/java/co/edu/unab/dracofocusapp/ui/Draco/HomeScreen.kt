@@ -176,6 +176,7 @@ fun HomeScreen(
             Draco3DViewer(
                 mood = dracoMood,
                 size = 216.dp,
+                showMoodBadge = true,
                 onTap = { dracoTapCount += 1 },
             )
         },
