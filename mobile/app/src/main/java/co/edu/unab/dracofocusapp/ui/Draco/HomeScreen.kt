@@ -75,6 +75,7 @@ import co.edu.unab.dracofocusapp.museum.MuseumCatalog
 import co.edu.unab.dracofocusapp.navigation.AppRoutes
 import co.edu.unab.dracofocusapp.theme.AppColorScheme
 import co.edu.unab.dracofocusapp.theme.DracoGreen
+import co.edu.unab.dracofocusapp.ui.components.Draco3DViewer
 import co.edu.unab.dracofocusapp.ui.components.DracoMascot
 import co.edu.unab.dracofocusapp.ui.components.DracoMood
 import co.edu.unab.dracofocusapp.viewmodel.ProfileViewModel
@@ -172,10 +173,9 @@ fun HomeScreen(
         onMuseumClick = { navigateTab(AppRoutes.MUSEO_DRACARTE) },
         onProfileClick = onProfileClick,
         mascotContent = {
-            DracoMascot(
+            Draco3DViewer(
                 mood = dracoMood,
-                size = 196.dp,
-                showBadge = false,
+                size = 216.dp,
                 onTap = { dracoTapCount += 1 },
             )
         },
